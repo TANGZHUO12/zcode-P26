@@ -1,11 +1,11 @@
 # 构建环境：在 shell 里 `source tools/env.sh`（bash、zsh 都可以）。
 # 写死项目根目录，避免依赖「脚本自己在哪」这种各 shell 不一样的取法。
-export ZCODE_P26_ROOT="/Users/tangzhuo/Desktop/zcode-P26"
+export ZCODE_ROOT="/Users/tangzhuo/Desktop/zcode-P26"
 # JDK 21：与 DSH-Android 共用
 export JAVA_HOME="$HOME/.dshlauncher/tools/jdk-21.0.13.1+2/Contents/Home"
 # ZCode 要求 Node >= 24.14
-export NODE_HOME="$ZCODE_P26_ROOT/tools/node-v24.14.0-darwin-arm64"
-export PATH="$NODE_HOME/bin:$ZCODE_P26_ROOT/tools/bin:$JAVA_HOME/bin:$PATH"
+export NODE_HOME="$ZCODE_ROOT/tools/node-v24.14.0-darwin-arm64"
+export PATH="$NODE_HOME/bin:$ZCODE_ROOT/tools/bin:$JAVA_HOME/bin:$PATH"
 # npm 走国内镜像
 export COREPACK_NPM_REGISTRY=https://registry.npmmirror.com
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
