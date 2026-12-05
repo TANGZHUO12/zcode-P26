@@ -1,6 +1,11 @@
 # 构建环境：在 shell 里 `source tools/env.sh`（bash、zsh 都可以）。
-# 写死项目根目录，避免依赖「脚本自己在哪」这种各 shell 不一样的取法。
-export ZCODE_ROOT="/Users/tangzhuo/Desktop/zcode-P26"
+# 项目根目录按这个文件自己的位置算：整个文件夹拷到别处（比如并行开工的「zcode分支」目录）也能直接用。
+# zsh 和 bash 取「当前正在被 source 的文件」的写法不一样，分开取；取出来的不像项目根目录时，退回原来的写死路径。
+if [ -n "${ZSH_VERSION:-}" ]; then _zcode_env_src="${(%):-%x}"; else _zcode_env_src="${BASH_SOURCE[0]}"; fi
+ZCODE_ROOT="$(cd "$(dirname "$_zcode_env_src")/.." 2>/dev/null && pwd -P)"
+if [ ! -f "$ZCODE_ROOT/tools/build-release.sh" ]; then ZCODE_ROOT="/Users/tangzhuo/Desktop/zcode-P26"; fi
+unset _zcode_env_src
+export ZCODE_ROOT
 # JDK 21：与 DSH-Android 共用
 export JAVA_HOME="$HOME/.dshlauncher/tools/jdk-21.0.13.1+2/Contents/Home"
 # ZCode 要求 Node >= 24.14
