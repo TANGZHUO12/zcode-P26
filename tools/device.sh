@@ -1,36 +1,49 @@
 #!/bin/bash
 # 对设备执行 adb，所有调试脚本都经过它：tools/device.sh <adb 参数…>
 # 用哪一台由环境变量 ZCODE_DEVICE 定：
-#   p26       P26 真机（1440×1440，序列号 202611000452）
-#   q25       Q25 真机（720×720，序列号 202512002912）
-#   emu-q25   模拟器 zcode-q25（720×720、232dpi，端口 5558）
-#   emu-p26   模拟器 p26（1440×1440、416dpi，端口 5556）
-# 不指定（auto）时：两台真机里只连着哪台就用哪台；都连着或都没连，用 P26。
+#   p26 / q25  真机。序列号从环境变量读：ZCODE_SERIAL_P26 / ZCODE_SERIAL_Q25（`adb devices` 里那一列）。
+#              不填的话这两个值会拒绝执行。
+#   emu-q25    模拟器（720×720、232dpi，端口 5558）
+#   emu-p26    模拟器（1440×1440、416dpi，端口 5556）
+# 不指定（auto）时：设置过序列号的真机里只连着哪台就用哪台；都没设或都没连，用 P26 的序列号（同样要设）。
 # 例：ZCODE_DEVICE=q25 tools/dev-cycle.sh --no-engine
 #
 # 🔴 auto 是个坑：只要变量没传到，它就会挑一台真机。2026-12-05 出过事——四个包装脚本（p26.sh、q25.sh、emu-p26.sh、
 # emu-q25.sh）设了变量却没 export，这里收不到，退回 auto 挑了唯一连着的真机，结果一整轮「模拟器实验」全做到了 Q25 真机上
-# （装了可调试的实验包、往 App 私有目录里推了测试文件）。所以：包装脚本必须 export；指定模拟器时下面会先确认对方真是模拟器。
+# （装了可调试的实验包、往 App 私有目录里推了测试文件）。所以：包装脚本必须 export；指定模拟器时下面会先确认对方真是模拟器；
+# 真机序列号必须由环境变量给出，没设就拒绝，不猜、也不落到「唯一连着的那台」上。
 # 改了这一片之后跑 node tools/test-device-wrappers.cjs。
-ADB="${ANDROID_HOME:-/Users/tangzhuo/Library/Android/sdk}/platform-tools/adb"
-if [ ! -x "$ADB" ]; then ADB=/Users/tangzhuo/Library/Android/sdk/platform-tools/adb; fi
-P26=202611000452
-Q25=202512002912
+ADB="${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb"
+if [ ! -x "$ADB" ] && [ -x "$HOME/Library/Android/sdk/platform-tools/adb" ]; then ADB="$HOME/Library/Android/sdk/platform-tools/adb"; fi
+# 真机序列号：填自己的（`adb devices` 里那一列）。
+P26="${ZCODE_SERIAL_P26:-}"
+Q25="${ZCODE_SERIAL_Q25:-}"
+# 真机序列号没设置时直接报错（不猜、不落到别的设备上）。
+need_serial() {
+  [ -n "$2" ] && return 0
+  echo "device.sh：要连 $1，但没有设置序列号。先 export ZCODE_SERIAL_$(printf %s "$1" | tr a-z A-Z)=<adb devices 里的序列号>" >&2
+  return 1
+}
 case "${ZCODE_DEVICE:-auto}" in
-  p26) serial=$P26 ;;
-  q25) serial=$Q25 ;;
+  p26) need_serial p26 "$P26" || exit 2; serial=$P26 ;;
+  q25) need_serial q25 "$Q25" || exit 2; serial=$Q25 ;;
   emu-q25) serial=emulator-5558 ;;
   emu-p26) serial=emulator-5556 ;;
   auto)
     present=$("$ADB" devices 2>/dev/null | awk '$2 == "device" {print $1}')
     has_p26=no; has_q25=no
-    echo "$present" | grep -qx "$P26" && has_p26=yes
-    echo "$present" | grep -qx "$Q25" && has_q25=yes
+    [ -n "$P26" ] && echo "$present" | grep -qx "$P26" && has_p26=yes
+    [ -n "$Q25" ] && echo "$present" | grep -qx "$Q25" && has_q25=yes
     if [ "$has_p26" = yes ] && [ "$has_q25" = no ]; then serial=$P26
     elif [ "$has_q25" = yes ] && [ "$has_p26" = no ]; then serial=$Q25
     else serial=$P26; fi ;;
   *) echo "不认识的 ZCODE_DEVICE：$ZCODE_DEVICE（可以是 p26 / q25 / emu-q25 / emu-p26）" >&2; exit 2 ;;
 esac
+# 什么设备都没定下来（没设序列号）：直接拒绝，不要让 adb 用「唯一连着的那台」。
+if [ -z "$serial" ]; then
+  echo "device.sh：没有确定设备。真机要 export ZCODE_SERIAL_P26 / ZCODE_SERIAL_Q25，或者用 ZCODE_DEVICE=emu-q25 / emu-p26。" >&2
+  exit 2
+fi
 # 指定的是模拟器时，先确认那头真的是模拟器（内核带 qemu 标记），不是或者没连上就拒绝执行，免得命令落到真机上。
 case "$serial" in
   emulator-*)

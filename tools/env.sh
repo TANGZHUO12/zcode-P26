@@ -3,7 +3,10 @@
 # zsh 和 bash 取「当前正在被 source 的文件」的写法不一样，分开取；取出来的不像项目根目录时，退回原来的写死路径。
 if [ -n "${ZSH_VERSION:-}" ]; then _zcode_env_src="${(%):-%x}"; else _zcode_env_src="${BASH_SOURCE[0]}"; fi
 ZCODE_ROOT="$(cd "$(dirname "$_zcode_env_src")/.." 2>/dev/null && pwd -P)"
-if [ ! -f "$ZCODE_ROOT/tools/build-release.sh" ]; then ZCODE_ROOT="/Users/tangzhuo/Desktop/zcode-P26"; fi
+if [ ! -f "$ZCODE_ROOT/tools/build-release.sh" ]; then
+  echo "env.sh：算不出项目根目录（应当在 <项目>/tools/env.sh 里 source）" >&2
+  return 1 2>/dev/null || exit 1
+fi
 unset _zcode_env_src
 export ZCODE_ROOT
 # JDK 21：与 DSH-Android 共用
