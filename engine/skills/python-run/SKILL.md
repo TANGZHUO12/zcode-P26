@@ -14,6 +14,11 @@ python_run(path="/…/工作区/脚本.py", args=["--in", "a.csv"])
 python_run(code="…", cwd="/…/工作区", stdin="喂进去的内容", timeoutMs=120000)
 ```
 
+- **相对路径是相对 `cwd` 的。不传 `cwd` 时是 App 的主目录（`~`），不是工作区。** 要在工作区里用相对路径，就同时传
+  `cwd="/…/工作区"`；不传 `cwd` 就写绝对路径。
+- **产物放在当前工作区**（你干活的那个目录），不要写进 Download——那是用户的文件区，除非用户明确说「放到我能找到的地方」。
+  用户给的文件如果本来就在 Download 里，读它当然可以。
+
 ## 有什么
 
 - 标准库基本齐全：`json`、`csv`、`re`、`datetime`、`sqlite3`、`zipfile`、`gzip`、`lzma`、`bz2`、`xml`、`urllib`、`ssl`、`hashlib`、`base64`、`pathlib`、`collections`、`itertools`、`functools`、`decimal`、`fractions`、`statistics`、`random`、`struct`、`textwrap`、`tomllib`、`uuid`、`zoneinfo`、`logging`、`unittest`、`subprocess`（只能 import，起不了进程）。
@@ -48,12 +53,12 @@ print(wb.sheetnames)
 import requests
 print(requests.get('https://example.com', timeout=20).status_code)
 
-# 处理图片（Pillow；不支持 .webp）。路径写绝对的，文件要放在 App 的目录或 Download 里
+# 处理图片（Pillow；不支持 .webp）。这里用了相对路径，所以把 cwd 写成工作区（见上面参数那一段）
 from PIL import Image
-img = Image.open('/storage/emulated/0/Download/photo.jpg')
+img = Image.open('photo.jpg')                    # 工作区里的文件
 print(img.size, img.mode)
-img.thumbnail((800, 800))                                            # 等比缩到最长边不超过 800
-img.save('/storage/emulated/0/Download/photo-small.jpg', 'JPEG', quality=40)   # quality 越小文件越小
+img.thumbnail((800, 800))                         # 等比缩到最长边不超过 800
+img.save('photo-small.jpg', 'JPEG', quality=40)   # 和原图放一起；quality 越小文件越小
 
 # 格式化 / 整理 import / 检查（把代码当字符串传进去）
 import black, isort

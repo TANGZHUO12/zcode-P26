@@ -34,7 +34,8 @@ esac
 # 指定的是模拟器时，先确认那头真的是模拟器（内核带 qemu 标记），不是或者没连上就拒绝执行，免得命令落到真机上。
 case "$serial" in
   emulator-*)
-    if [ "$("$ADB" -s "$serial" shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" != "1" ]; then
+    # 这一句必须 </dev/null：adb shell 会把标准输入整个读走，不挡住的话，后面真正的命令（比如「… tee 文件 < 某个配置」）拿到的是空的输入。
+    if [ "$("$ADB" -s "$serial" shell getprop ro.kernel.qemu 2>/dev/null </dev/null | tr -d '\r')" != "1" ]; then
       echo "device.sh：$serial 不是模拟器，或者没连上。拒绝执行，免得命令落到真机上。" >&2
       exit 2
     fi ;;

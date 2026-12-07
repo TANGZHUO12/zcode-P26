@@ -5,7 +5,8 @@
 //
 // 背景：2026-12-05 包装脚本设了 ZCODE_DEVICE 却没 export，device.sh 收不到、退回 auto 挑了唯一连着的真机，
 // 一整轮「模拟器实验」做到了 Q25 真机上（装了可调试的实验包、往 App 私有目录里推了测试文件）。
-// 所以这里守住两件事：每个包装脚本发到它名字对应的那一台；指定的是模拟器而对方不是模拟器时必须拒绝执行。
+// 所以这里守住三件事：每个包装脚本发到它名字对应的那一台；指定的是模拟器而对方不是模拟器时必须拒绝执行；
+// 经过包装脚本之后标准输入要原样留给真正的命令（2026-12-07 加，竖屏版踩到后同步过来的）。
 'use strict'
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -22,7 +23,10 @@ fs.mkdirSync(adbDir)
 fs.writeFileSync(path.join(adbDir, 'adb'), [
   '#!/bin/sh',
   'echo "$@" >> "$FAKE_ADB_LOG"',
-  '[ "$1" = "-s" ] && [ "$3" = "shell" ] && [ "$4" = "getprop" ] && [ "$5" = "ro.kernel.qemu" ] && echo "${FAKE_ADB_QEMU:-0}"',
+  // 被问「是不是模拟器」时照真 adb 的样子把标准输入读到头再回答（真 adb shell 就是这样，坑就在这儿）。
+  '[ "$1" = "-s" ] && [ "$3" = "shell" ] && [ "$4" = "getprop" ] && [ "$5" = "ro.kernel.qemu" ] && { cat >/dev/null; echo "${FAKE_ADB_QEMU:-0}"; }',
+  // 被要求 `shell cat` 时把标准输入原样吐出来：用来验证输入有没有被半路读走。
+  '[ "$1" = "-s" ] && [ "$3" = "shell" ] && [ "$4" = "cat" ] && exec cat',
   'exit 0',
 ].join('\n'))
 fs.chmodSync(path.join(adbDir, 'adb'), 0o755)
@@ -69,7 +73,22 @@ try {
       passed++
     }
   }
-  console.log(`ok：${passed} 组检查全部通过（包装脚本各发各的，模拟器通道遇到非模拟器会拒绝）`)
+  // 4. 标准输入要留给真正的命令。对模拟器确认身份的那一句 adb shell 会把标准输入整个读走，不挡住的话
+  // 「… tee 文件 < 某个配置」写进去的是 0 字节（竖屏版 2026-12-07 往模拟器的 App 里灌模拟模型的配置时踩到；
+  // docs/03 里记的这个写法在 2026-12-05 加上身份确认之后其实就坏了，之后一直用真机没暴露）。两个模拟器的包装脚本都查。
+  for (const script of ['emu-p26.sh', 'emu-q25.sh']) {
+    fs.writeFileSync(log, '')
+    const piped = spawnSync('bash', [path.join(tools, script), 'shell', 'cat'], {
+      cwd: tools,
+      input: 'piped through stdin\n',
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, ANDROID_HOME: root, FAKE_ADB_LOG: log, FAKE_ADB_QEMU: '1' },
+    })
+    assert.equal(piped.status, 0, piped.stderr)
+    assert.equal(piped.stdout, 'piped through stdin\n', `${script}：经过包装脚本之后标准输入被读走了`)
+    passed++
+  }
+  console.log(`ok：${passed} 组检查全部通过（包装脚本各发各的，模拟器通道遇到非模拟器会拒绝，标准输入不会被半路读走）`)
 } finally {
   fs.rmSync(root, { recursive: true, force: true })
 }
